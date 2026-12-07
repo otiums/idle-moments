@@ -1,8 +1,9 @@
 terraform {
   required_version = "~> 1.17"
 
-  # State and runs live in HCP Terraform. Plans run on pull requests and
-  # applies after a merge to main, both from GitHub Actions.
+  # State and runs live in HCP Terraform. The workspace is connected to this
+  # repository: HCP Terraform plans every pull request and applies after a
+  # merge to main. It refuses applies started from the command line.
   cloud {
     organization = "otiums"
 

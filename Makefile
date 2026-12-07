@@ -1,7 +1,7 @@
 # `check` runs everything a pull request must pass; CI runs it too.
 # `pr` runs `check`, pushes the current branch and opens its pull request.
-# `terraform plan` is not in `check`: it runs in HCP Terraform and needs
-# credentials, so the check-on-pr workflow runs it as a separate job.
+# `terraform plan` is not in `check`: HCP Terraform plans every pull request
+# itself and reports the result as a check on it.
 
 API_IMAGE ?= idle-moments-api:local
 
@@ -34,16 +34,16 @@ terraform-validate:
 	terraform -chdir=terraform init -backend=false -input=false > /dev/null
 	terraform -chdir=terraform validate
 
-# A speculative plan in HCP Terraform; it never changes anything.
-# Needs `terraform login` with access to the otiums organization.
+# A speculative plan in HCP Terraform, to try a change before pushing it.
+# It never changes anything. Needs `terraform login` with access to otiums.
 terraform-plan:
 	terraform -chdir=terraform init -input=false
 	terraform -chdir=terraform plan -input=false
 
 check: install lint typecheck test docker-build terraform-fmt terraform-validate
 
-# Changes reach main only through pull requests. Applies and deploys run
-# in the deploy workflow after the merge, never from here.
+# Changes reach main only through pull requests. After the merge, HCP
+# Terraform applies and the deploy workflow ships the API; never from here.
 pr:
 	@branch="$$(git branch --show-current)"; \
 	if [ "$$branch" = "main" ]; then \
