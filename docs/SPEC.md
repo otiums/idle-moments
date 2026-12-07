@@ -41,7 +41,8 @@ Goals that shape every technical choice:
 | Google Cloud | organization `otiums`, project name "Idle Moments", project ID `otiums-idle-moments` |
 | Neon | organization "Otium's", project `idle-moments`, project ID `raspy-frog-45337683`, region `aws-eu-central-1` (Frankfurt), Postgres 18, default branch `production` |
 | Auth0 | tenant exists; name and region to be filled in by the owner |
-| HCP Terraform | organization exists; name to be filled in by the owner |
+| HCP Terraform | organization exists; name to be filled in by the owner. Workspace `idle-moments` |
+| Google Cloud resources | region `europe-west3` (Frankfurt); Cloud Run service `idle-moments-api`; Artifact Registry repository `idle-moments` |
 
 Notes:
 
@@ -115,13 +116,26 @@ Editor ──> Backoffice (React SPA) ──────────────
   - `TestSupport/`
 - Expected failures are returned as `Result` values instead of thrown.
 - TypeScript settings needed by `tsyringe`: `experimentalDecorators` and `emitDecoratorMetadata`.
-- Docker image: slim Node base, multi-stage build.
+- Express 5. Configuration is read from environment variables and validated with Zod.
+- `GET /healthz` returns `{ "status": "ok", "version": "<commit SHA>" }`, so a deploy can be checked against the commit it shipped.
+- Logs are JSON lines on standard output, with the `severity` and `message` fields Cloud Run understands.
+- Docker image: `node:26-slim`, multi-stage build, runs as the non-root `node` user.
 
 ### 4.4 `packages/shared`
 
 API contracts and schemas for albums, artists and favorites, shared by the API and both frontends.
 
-### 4.5 Identity and roles
+### 4.5 Tooling
+
+- Node 26 (the LTS release in December 2026), pinned in `.nvmrc` and `engines`.
+- pnpm 12 workspaces, pinned in the `packageManager` field. Corepack no longer ships with Node, so pnpm is installed on its own.
+- TypeScript 6 in strict mode. TypeScript 7 is out, but typescript-eslint does not support it yet: move when it does.
+- Zod for the shared schemas and for configuration.
+- Vitest for tests. It runs `tsyringe` constructor injection without extra plugins.
+- ESLint with typescript-eslint (strict, type-aware rules) and Prettier. Prettier does not touch Markdown.
+- Terraform 1.17, pinned in `.terraform-version`.
+
+### 4.6 Identity and roles
 
 - Auth0 issues the tokens. The API verifies the access token on every protected route.
 - The user ID is always the `sub` of the verified token. It is never read from the URL or the body. Routes look like `/v1/me/favorites`.
@@ -135,7 +149,7 @@ idle-moments/
 ├── apps/
 │   ├── web/             # Astro: reads published entries from the API at build time
 │   ├── backoffice/      # React: editorial app
-│   └── api/src/
+│   └── api/             # Dockerfile; src/ below
 │       ├── Auth/
 │       ├── Albums/
 │       ├── Artists/
@@ -143,13 +157,15 @@ idle-moments/
 │       ├── Publishing/
 │       └── Config/ DB/ Healthz/ IoC/ TestSupport/
 ├── packages/shared/     # schemas for albums, artists, favorites
-├── terraform/           # auth0.tf, cloud-run.tf, database.tf, dns.tf, secrets
+├── terraform/           # cloud-run.tf, artifact-registry.tf, github-actions.tf, project.tf;
+│   │                    # later auth0.tf, database.tf, dns.tf, secrets
+│   └── bootstrap/       # one-time setup of the identity HCP Terraform runs as
 ├── docs/SPEC.md
-├── Makefile             # terraform-fmt, terraform-validate, pr
+├── Makefile             # build, lint, test, docker-build, terraform-fmt, terraform-validate, terraform-plan, pr
 └── .github/workflows/   # check-on-pr, deploy, daily-build
 ```
 
-`make pr` is the single command that runs everything a pull request must pass.
+`make pr` is the single command that runs everything a pull request must pass, except `terraform plan`: that needs HCP Terraform credentials, so `check-on-pr` runs it as a separate job (`make terraform-plan` locally).
 
 ## 6. API
 
@@ -203,6 +219,7 @@ Everything is described in `terraform/`, with state in HCP Terraform. Provider c
 |---|---|---|
 | Public site (and the backoffice, **Proposed**) | Cloudflare Workers static assets | Static asset requests are free |
 | API | Google Cloud Run | Always-free tier, scales to zero. Keep minimum instances at 0 |
+| API images | Google Artifact Registry | 0.5 GB of storage. An image is about 84 MB compressed |
 | Database | Neon, Free plan | 1 GB per project, 100 CU-hours per month, pauses after 5 idle minutes, never bills overages |
 | Auth | Auth0, free plan | |
 | Terraform state | HCP Terraform, free plan | Up to 500 resources |
@@ -223,10 +240,18 @@ Neon specifics:
 - Use the official provider `neondatabase/neon` (in beta at the time of writing).
 - History retention on the Free plan is 6 hours. **Proposed:** a scheduled export of the database as a cheap backup, since entries are written by hand.
 
+Google Cloud:
+
+- Cloud Run and Artifact Registry run in `europe-west3` (Frankfurt), next to the database.
+- Cloud Run: minimum 0 and maximum 1 instance, 1 vCPU and 256 MiB, CPU only during requests (request-based billing). The API is public through `invoker_iam_disabled`, not by granting `run.invoker` to `allUsers`.
+- Artifact Registry keeps the three most recent images; a cleanup policy deletes the rest.
+- No service account keys anywhere:
+  - HCP Terraform authenticates with dynamic provider credentials. The identity it runs as (a workload identity pool and the `terraform` service account) cannot be created by Terraform itself, so the owner creates it once with `terraform/bootstrap/bootstrap-gcp.sh`.
+  - GitHub Actions authenticates with Workload Identity Federation. Only the `main` branch of `otiums/idle-moments` can get a token, and the deployer service account has roles on single resources only.
+- Terraform creates the Cloud Run service with a placeholder image and ignores later image changes; the `deploy` workflow rolls out new images.
+
 **Proposed:**
 
-- Cloud Run in a European region close to Frankfurt, where the database is.
-- GitHub Actions authenticates to Google Cloud with Workload Identity Federation, without long-lived keys.
 - Hostnames: `idlemoments.otiums.io` for the site, plus one for the API and one for the backoffice. Check certificate coverage for multi-level names on Cloudflare before choosing `api.idlemoments.otiums.io` over a flat name such as `idlemoments-api.otiums.io`.
 
 Workflows in `.github/workflows/`:
@@ -267,12 +292,9 @@ Done criteria for step 1 (**Proposed**):
 
 | Topic | Notes |
 |---|---|
-| Node version | Planning assumed Node 20, which is past end of life. **Proposed:** the current LTS release |
-| Package manager | Not chosen. **Proposed:** workspaces with pnpm |
 | Language of the site content | Italian, English or both: not decided |
 | Time zone of "the day" | Not decided. **Proposed:** Europe/Rome |
-| Hostnames | See section 9 |
-| Cloud Run region | See section 9 |
+| Hostnames | See section 9. Until then the API answers on its default `*.run.app` URL |
 | Where the backoffice is hosted | **Proposed:** Cloudflare, like the public site |
 | Rich editor | TipTap or Lexical, to be chosen in step 6 |
 | License | None yet. Choose one before the repository becomes public |
