@@ -111,13 +111,13 @@ Editor ──> Backoffice (React SPA) ──────────────
   - `Publishing/`: triggers the site build
   - `Config/`: environment configuration, validated at startup
   - `DB/`: Postgres client and migrations
-  - `Healthz/`
+  - `Health/`
   - `IoC/`: one module per feature, wired by a single `registerAllModules`
   - `TestSupport/`
 - Expected failures are returned as `Result` values instead of thrown.
 - TypeScript settings needed by `tsyringe`: `experimentalDecorators` and `emitDecoratorMetadata`.
 - Express 5. Configuration is read from environment variables and validated with Zod.
-- `GET /healthz` returns `{ "status": "ok", "version": "<commit SHA>" }`, so a deploy can be checked against the commit it shipped.
+- `GET /health` returns `{ "status": "ok", "version": "<commit SHA>" }`, so a deploy can be checked against the commit it shipped. Not `/healthz`: Google reserves some paths ending in "z" on Cloud Run's `run.app` URLs and answers them itself, so they never reach the container.
 - Logs are JSON lines on standard output, with the `severity` and `message` fields Cloud Run understands.
 - Docker image: `node:26-slim`, multi-stage build, runs as the non-root `node` user.
 
@@ -155,7 +155,7 @@ idle-moments/
 │       ├── Artists/
 │       ├── Favorites/
 │       ├── Publishing/
-│       └── Config/ DB/ Healthz/ IoC/ TestSupport/
+│       └── Config/ DB/ Health/ IoC/ TestSupport/
 ├── packages/shared/     # schemas for albums, artists, favorites
 ├── terraform/           # cloud-run.tf, artifact-registry.tf, github-actions.tf, project.tf;
 │   │                    # later auth0.tf, database.tf, dns.tf, secrets
@@ -175,7 +175,7 @@ idle-moments/
 
 | Audience | Routes |
 |---|---|
-| Public, no token | `GET /healthz`, `GET /v1/today`, `GET /v1/albums`, `GET /v1/albums/:slug`, `GET /v1/artists`, `GET /v1/artists/:slug` |
+| Public, no token | `GET /health`, `GET /v1/today`, `GET /v1/albums`, `GET /v1/albums/:slug`, `GET /v1/artists`, `GET /v1/artists/:slug` |
 | Signed-in reader | `GET /v1/me/favorites`, `PUT /v1/me/favorites/:kind/:id`, `DELETE /v1/me/favorites/:kind/:id` |
 | Editor | create, read, update for albums and artists including drafts; `POST` to trigger publishing |
 
@@ -280,10 +280,10 @@ One step at a time. Each step ends with something that works online.
 Done criteria for step 1 (**Proposed**):
 
 - The monorepo installs and builds with one command.
-- `apps/api` starts locally, validates its configuration, and answers on `/healthz`.
+- `apps/api` starts locally, validates its configuration, and answers on `/health`.
 - `make check` passes locally and `check-on-pr` passes on a pull request.
 - `terraform validate` passes and `terraform plan` runs against HCP Terraform.
-- After the owner merges the pull request, HCP Terraform applies, `deploy` ships the API, and the API answers on `/healthz` from Cloud Run.
+- After the owner merges the pull request, HCP Terraform applies, `deploy` ships the API, and the API answers on `/health` from Cloud Run.
 
 ## 11. Out of scope for v1
 

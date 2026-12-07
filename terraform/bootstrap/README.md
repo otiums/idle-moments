@@ -35,7 +35,8 @@ All of it is free.
 
    - repository `otiums/idle-moments`, through the HCP Terraform GitHub App;
    - Terraform working directory: `terraform`;
-   - apply method: auto-apply, so merging a pull request is the approval;
+   - in Settings, General, tick "Auto-apply API, UI, & VCS runs", so merging
+     a pull request is the approval;
    - automatic run triggering: only when files in `/terraform/**/*` change;
    - automatic speculative plans on pull requests: on.
 

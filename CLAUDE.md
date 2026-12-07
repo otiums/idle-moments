@@ -39,7 +39,7 @@ Requirements: Node 26, pnpm 12, Docker running, Terraform through tfenv (`.terra
 - `make check`: everything a pull request must pass: lint, type check, tests, Docker build, `terraform fmt` and `validate`.
 - `make pr`: `make check`, then push the branch and open its pull request to `main` (or report the one already open).
 - `pnpm build`, `pnpm test`, `pnpm lint`, `pnpm format`: one step at a time.
-- `pnpm --filter @idle-moments/api dev`: run the API locally with reload, on http://localhost:8080/healthz.
+- `pnpm --filter @idle-moments/api dev`: run the API locally with reload, on http://localhost:8080/health.
 - `pnpm --filter @idle-moments/api start`: run the built API.
 - `make docker-build`: build the API image as `idle-moments-api:local`.
 - `make terraform-plan`: a speculative plan in HCP Terraform. Needs `terraform login` with access to the `otiums` organization, and the setup in `terraform/bootstrap/README.md`.
