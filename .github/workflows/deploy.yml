@@ -91,7 +91,10 @@ jobs:
       - name: Build and push the image
         run: |
           gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
-          docker build -f apps/api/Dockerfile --build-arg "APP_VERSION=${GITHUB_SHA}" -t "$IMAGE" .
+          # Without provenance attestations an image is one registry version, not three,
+          # so the cleanup policy really keeps the three latest images.
+          docker build --provenance=false -f apps/api/Dockerfile \
+            --build-arg "APP_VERSION=${GITHUB_SHA}" -t "$IMAGE" .
           docker push "$IMAGE"
 
       - name: Roll out the new revision
