@@ -3,8 +3,10 @@ import type { AddressInfo } from "node:net";
 import { container } from "tsyringe";
 import { createApp } from "../app.js";
 import type { Config } from "../Config/config.js";
+import { JWKS } from "../Auth/TokenVerifier.js";
 import { DB_POOL } from "../DB/pool.js";
 import { registerAllModules } from "../IoC/registerAllModules.js";
+import { TEST_AUTH0_AUDIENCE, TEST_AUTH0_DOMAIN, testJwks } from "./tokens.js";
 
 export const testConfig: Config = {
   nodeEnv: "test",
@@ -12,6 +14,8 @@ export const testConfig: Config = {
   appVersion: "test",
   // Never connected to unless a test passes its own database.
   databaseUrl: "postgresql://unused:unused@127.0.0.1:9/unused",
+  auth0Domain: TEST_AUTH0_DOMAIN,
+  auth0Audience: TEST_AUTH0_AUDIENCE,
 };
 
 export interface TestServer {
@@ -23,6 +27,8 @@ export interface TestServer {
 export async function startTestServer(overrides: Partial<Config> = {}): Promise<TestServer> {
   const testContainer = container.createChildContainer();
   registerAllModules(testContainer, { ...testConfig, ...overrides });
+  // Tokens signed by TestSupport/tokens.ts, never Auth0's keys.
+  testContainer.register(JWKS, { useValue: testJwks });
 
   const server = createApp(testContainer).listen(0, "127.0.0.1");
   await once(server, "listening");

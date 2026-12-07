@@ -50,3 +50,21 @@ All of it is free.
 From then on HCP Terraform plans every pull request, reports the plan as a
 check on it, and applies after a merge to `main`. It refuses applies started
 from a laptop.
+
+## Auth0
+
+Terraform cannot create the Auth0 identity it uses either. The owner creates it
+once in the Auth0 dashboard of the tenant `otiums`:
+
+1. Applications, Create Application: "Terraform", type Machine to Machine.
+2. Authorize it for the Auth0 Management API with these permissions only:
+   `read:clients`, `create:clients`, `update:clients`, `delete:clients`,
+   `read:resource_servers`, `create:resource_servers`,
+   `update:resource_servers`, `delete:resource_servers`, `read:roles`,
+   `create:roles`, `update:roles`, `delete:roles`.
+3. Add its settings to the HCP workspace as environment variables:
+   `AUTH0_DOMAIN` (`otiums.eu.auth0.com`), `AUTH0_CLIENT_ID`, and
+   `AUTH0_CLIENT_SECRET` marked sensitive.
+
+Everything else in Auth0 (the API, the backoffice application, permissions
+and roles) is in `terraform/auth0.tf`.

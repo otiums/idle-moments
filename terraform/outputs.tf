@@ -17,3 +17,13 @@ output "github_deployer_service_account" {
   description = "Value of the GCP_DEPLOYER_SERVICE_ACCOUNT repository variable on GitHub."
   value       = google_service_account.deployer.email
 }
+
+output "auth0_audience" {
+  description = "Audience of the API's access tokens."
+  value       = auth0_resource_server.api.identifier
+}
+
+output "auth0_backoffice_client_id" {
+  description = "Client ID of the backoffice. Public: it ships in the backoffice's code."
+  value       = auth0_client.backoffice.client_id
+}
