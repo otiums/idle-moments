@@ -1,7 +1,8 @@
 name: deploy
 
-# The only place where infrastructure changes and the API ships: after the
-# owner merges a pull request whose plan check-on-pr showed.
+# Ships the API after the owner merges a pull request into main.
+# Infrastructure changes are applied by HCP Terraform itself, through its
+# GitHub integration; this workflow waits for that apply before the rollout.
 
 on:
   push:
@@ -14,14 +15,14 @@ on:
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
       - tsconfig.base.json
-      - .terraform-version
+      - .github/scripts/wait-for-terraform.sh
       - .github/workflows/deploy.yml
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# Never cancel an apply or a rollout halfway; queue the next one instead.
+# Never cancel a rollout halfway; queue the next one instead.
 concurrency:
   group: deploy
   cancel-in-progress: false
@@ -33,39 +34,38 @@ env:
 
 jobs:
   infrastructure:
-    name: terraform apply
-    # A manual run from another branch must not apply unmerged changes.
+    name: wait for HCP Terraform
+    # A manual run from another branch must not deploy unmerged changes.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     outputs:
-      workload_identity_provider: ${{ steps.outputs.outputs.workload_identity_provider }}
-      deployer_service_account: ${{ steps.outputs.outputs.deployer_service_account }}
+      workload_identity_provider: ${{ steps.terraform.outputs.workload_identity_provider }}
+      deployer_service_account: ${{ steps.terraform.outputs.deployer_service_account }}
     steps:
       - uses: actions/checkout@v7
-
-      - name: Read the pinned Terraform version
-        id: versions
-        run: echo "terraform=$(cat .terraform-version)" >> "$GITHUB_OUTPUT"
-
-      # The apply runs in HCP Terraform, which holds the Google credentials.
-      - uses: hashicorp/setup-terraform@v4
         with:
-          terraform_version: ${{ steps.versions.outputs.terraform }}
-          cli_config_credentials_token: ${{ secrets.TF_API_TOKEN }}
-          terraform_wrapper: false
+          # The whole history, to compare the pushed commits.
+          fetch-depth: 0
 
-      - name: Apply
+      # HCP Terraform starts a run only when terraform/ changes.
+      - name: Check whether the push changed terraform/
+        id: changes
+        env:
+          BEFORE: ${{ github.event.before }}
         run: |
-          terraform -chdir=terraform init -input=false
-          terraform -chdir=terraform apply -input=false -auto-approve
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && ! git diff --quiet "$BEFORE" "$GITHUB_SHA" -- terraform/; then
+            echo "terraform=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "terraform=false" >> "$GITHUB_OUTPUT"
+          fi
 
-      - name: Read the outputs the deploy needs
-        id: outputs
-        run: |
-          {
-            echo "workload_identity_provider=$(terraform -chdir=terraform output -raw github_workload_identity_provider)"
-            echo "deployer_service_account=$(terraform -chdir=terraform output -raw github_deployer_service_account)"
-          } >> "$GITHUB_OUTPUT"
+      - name: Wait for the apply and read the Terraform outputs
+        id: terraform
+        env:
+          TF_API_TOKEN: ${{ secrets.TF_API_TOKEN }}
+          COMMIT_SHA: ${{ github.sha }}
+          WAIT_FOR_RUN: ${{ steps.changes.outputs.terraform }}
+        run: .github/scripts/wait-for-terraform.sh
 
   api:
     name: deploy the API to Cloud Run
