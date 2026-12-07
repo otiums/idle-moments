@@ -9,10 +9,17 @@ BRANCH := $(shell git branch --show-current)
 # Only main for now; a develop branch would be added here.
 PR_BASES ?= main
 
-.PHONY: install build typecheck lint test docker-build terraform-fmt terraform-validate terraform-plan check pr
+.PHONY: install db-up db-down build typecheck lint test docker-build terraform-fmt terraform-validate terraform-plan check pr
 
 install:
 	pnpm install --frozen-lockfile
+
+# Postgres 18 for local development and tests (compose.yaml), on port 54329.
+db-up:
+	docker compose up --detach --wait db
+
+db-down:
+	docker compose down
 
 build:
 	pnpm build
@@ -25,7 +32,7 @@ typecheck: build
 lint: build
 	pnpm lint
 
-test: build
+test: build db-up
 	pnpm test
 
 docker-build:

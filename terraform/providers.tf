@@ -8,3 +8,6 @@ provider "google" {
     app = "idle-moments"
   }
 }
+
+# Reads the API key from NEON_API_KEY, a sensitive variable of the HCP workspace.
+provider "neon" {}

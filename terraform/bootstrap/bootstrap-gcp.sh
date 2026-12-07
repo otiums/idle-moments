@@ -27,6 +27,7 @@ ROLES=(
   roles/iam.serviceAccountUser
   roles/iam.workloadIdentityPoolAdmin
   roles/run.admin
+  roles/secretmanager.admin
   roles/serviceusage.serviceUsageAdmin
 )
 

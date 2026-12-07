@@ -11,7 +11,7 @@ with `bootstrap-gcp.sh`. It creates, in `otiums-idle-moments`:
   trusts runs of the `idle-moments` workspace of the `otiums` organization;
 - the service account `terraform`, with the roles needed for what
   `terraform/` manages (Cloud Run, Artifact Registry, service accounts,
-  workload identity pools, enabled APIs).
+  workload identity pools, Secret Manager, enabled APIs).
 
 All of it is free.
 
