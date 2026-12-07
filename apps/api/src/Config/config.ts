@@ -9,6 +9,10 @@ export interface Config {
   readonly appVersion: string;
   /** Connection string of the API's database role. */
   readonly databaseUrl: string;
+  /** Host of the Auth0 tenant that issues the access tokens. */
+  readonly auth0Domain: string;
+  /** Audience the access tokens must be issued for. */
+  readonly auth0Audience: string;
 }
 
 export const CONFIG: InjectionToken<Config> = Symbol("Config");
@@ -27,6 +31,10 @@ const EnvSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(8080),
   APP_VERSION: z.string().trim().min(1).default("dev"),
   DATABASE_URL: PostgresUrlSchema,
+  AUTH0_DOMAIN: z
+    .string()
+    .regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/, "expected a host name such as tenant.eu.auth0.com"),
+  AUTH0_AUDIENCE: z.url(),
 });
 
 /** Reads and validates the configuration from environment variables. */
@@ -41,6 +49,13 @@ export function loadConfig(
     });
   }
 
-  const { NODE_ENV, PORT, APP_VERSION, DATABASE_URL } = parsed.data;
-  return ok({ nodeEnv: NODE_ENV, port: PORT, appVersion: APP_VERSION, databaseUrl: DATABASE_URL });
+  const values = parsed.data;
+  return ok({
+    nodeEnv: values.NODE_ENV,
+    port: values.PORT,
+    appVersion: values.APP_VERSION,
+    databaseUrl: values.DATABASE_URL,
+    auth0Domain: values.AUTH0_DOMAIN,
+    auth0Audience: values.AUTH0_AUDIENCE,
+  });
 }
