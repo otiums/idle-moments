@@ -31,6 +31,7 @@ env:
   PROJECT_ID: otiums-idle-moments
   REGION: europe-west3
   SERVICE: idle-moments-api
+  MIGRATION_JOB: idle-moments-migrate
 
 jobs:
   infrastructure:
@@ -96,6 +97,13 @@ jobs:
           docker build --provenance=false -f apps/api/Dockerfile \
             --build-arg "APP_VERSION=${GITHUB_SHA}" -t "$IMAGE" .
           docker push "$IMAGE"
+
+      # The job reads the database credentials from Secret Manager, so the ones
+      # that can change the schema never reach this runner or its public logs.
+      - name: Migrate the database
+        run: |
+          gcloud run jobs update "$MIGRATION_JOB" --region "$REGION" --image "$IMAGE" --quiet
+          gcloud run jobs execute "$MIGRATION_JOB" --region "$REGION" --wait --quiet
 
       - name: Roll out the new revision
         run: gcloud run services update "$SERVICE" --region "$REGION" --image "$IMAGE" --quiet
