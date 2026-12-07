@@ -12,17 +12,18 @@ When a decision changes, update this file in the same change.
 
 ## 1. Product
 
-Idle Moments is a "DailyArt for music". Every day it presents one album or EP together with a written story about it.
+Idle Moments is a "DailyArt for music". Every day it presents one article: a written story about an album or EP, a song or an artist.
 
 Features of the first complete version:
 
-- **Album of the day.** One album or EP per day, with cover, story and a way to listen.
-- **Archive.** Every published album and every artist has its own page. Readers can browse all of them, not only today's.
-- **Cross-links.** Album to artist, artist to their albums, related albums, previous and next day. Links inside a story lead to the page of the album or artist mentioned.
+- **Article of the day.** One article per day, about an album or EP, a song or an artist, with cover, story and a way to listen.
+- **Archive.** Every published article has its own page, and every artist has a page with their albums and songs. Readers can browse all of them, not only today's.
+- **Cross-links.** Album to artist, artist to their albums and songs, song to its album, related articles, previous and next day. Links inside a story lead to the page of the album, song or artist mentioned.
+- **Languages.** Articles are written in English first. The model supports translations of the same article into more languages.
 - **Accounts and favorites.** A reader can create an account and save favorite albums and artists. Working title of the section: "My Favorite Things".
 - **Backoffice.** A separate app where editors create, edit, schedule and publish entries with an editor, without touching the repository. It is part of the first version, not a later add-on.
 
-Later, not now: indexes by artist, genre and decade, search, PWA, rich text editor, native app, a team of editors.
+Later, not now: indexes by artist, genre and decade, search, PWA, rich text editor, native app, more languages, more article types (for example playlists or genres).
 
 Goals that shape every technical choice:
 
@@ -40,10 +41,10 @@ Goals that shape every technical choice:
 | GitHub | organization `otiums` (Free plan), repository `otiums/idle-moments`, public since 7 December 2026 |
 | License | MIT for the code (`LICENSE`, copyright "Otium's"). The album stories live in the database and are not covered |
 | Google Cloud | organization `otiums`, project name "Idle Moments", project ID `otiums-idle-moments` |
-| Neon | organization "Otium's", project `idle-moments`, project ID `raspy-frog-45337683`, region `aws-eu-central-1` (Frankfurt), Postgres 18, default branch `production` |
-| Auth0 | tenant exists; name and region to be filled in by the owner |
+| Neon | organization "Otium's", project `idle-moments`, project ID `raspy-frog-45337683`, region `aws-eu-central-1` (Frankfurt), Postgres 18, default branch `production`, database `idle_moments`, roles `idle_moments_migrator` and `idle_moments_app` |
+| Auth0 | tenant `otiums`, region EU-2, domain `otiums.eu2.auth0.com` |
 | HCP Terraform | organization `otiums`, workspace `idle-moments`, connected to the repository through the HCP Terraform GitHub App (working directory `terraform`, auto-apply) |
-| Google Cloud resources | region `europe-west3` (Frankfurt); Cloud Run service `idle-moments-api`; Artifact Registry repository `idle-moments` |
+| Google Cloud resources | region `europe-west3` (Frankfurt); Cloud Run service `idle-moments-api` and job `idle-moments-migrate`; Artifact Registry repository `idle-moments`; Secret Manager secrets `idle-moments-database-app-url` and `idle-moments-database-migrator-url` |
 
 Notes:
 
@@ -61,7 +62,7 @@ These are constraints, not preferences.
 - **Covers come from Spotify.** Use the artwork Spotify provides (the oEmbed endpoint returns title, embed HTML and a thumbnail when available). Show it unmodified, with Spotify attribution and a link back. Plan a neutral fallback for entries without a thumbnail. Do not download, edit or re-host cover art.
 - **Do not use the Spotify Web API at runtime.** Its development mode is too restricted for this project.
 - **Naming.** The app name must not begin with "Spot".
-- **Proposed:** resolve the oEmbed data when an entry is saved in the backoffice and store the result (title, thumbnail URL), so the public build does not depend on Spotify being reachable.
+- Resolve the oEmbed data when an album, song or artist is saved in the backoffice and store the result (title, thumbnail URL), so the public build does not depend on Spotify being reachable. If Spotify does not answer, save anyway and try again on the next save.
 
 ## 4. Architecture
 
@@ -81,7 +82,7 @@ Editor ──> Backoffice (React SPA) ──────────────
 
 ### 4.1 `apps/web`: public site
 
-- Astro, fully static output.
+- Astro, fully static output. Navigation through the archive should feel like an app: prefetched links and Astro's client router (view transitions). Interactive parts (favorites, later search and filters) are React components inside the pages.
 - At build time it reads the published entries from the API and generates every page.
 - The build also emits static JSON (today's entry, the album list, each single entry) so a future native app can read the same content.
 - The Spotify embed loads only on click.
@@ -90,9 +91,11 @@ Editor ──> Backoffice (React SPA) ──────────────
 
 ### 4.2 `apps/backoffice`: editorial app
 
-- React single-page app, login with Auth0, route guards (a `RequireAuth` wrapper).
-- List of entries with their status.
-- Create and edit albums and artists.
+- React single-page app built with Vite: React Router, `@auth0/auth0-react`, react-hook-form with Zod, SWR for data fetching, Tailwind CSS.
+- Login with Auth0, route guards (a `RequireAuth` wrapper). Sections are shown according to the permissions in the token (section 4.6).
+- Hosted on Cloudflare Workers static assets.
+- List of articles with their status.
+- Create and edit artists, albums and songs, and the articles about them with their translations.
 - Statuses: `draft`, `scheduled`, `published`, with a publish date.
 - Preview of an entry before it goes live.
 - A "Publish" button that triggers a build of the public site.
@@ -105,13 +108,13 @@ Editor ──> Backoffice (React SPA) ──────────────
 - One container on Cloud Run.
 - REST, versioned under `/v1`.
 - Feature folders with tests next to the code they test:
-  - `Auth/`: Auth0 access token decoder, middleware, roles
-  - `Albums/`: entries, statuses, publication
-  - `Artists/`
+  - `Auth/`: Auth0 access token decoder, middleware, permissions
+  - `Catalog/`: artists, albums, songs, Spotify oEmbed
+  - `Articles/`: articles, translations, statuses, publication
   - `Favorites/`
   - `Publishing/`: triggers the site build
   - `Config/`: environment configuration, validated at startup
-  - `DB/`: Postgres client and migrations
+  - `DB/`: Postgres client (`pg`), SQL migrations and the runner that applies them
   - `Health/`
   - `IoC/`: one module per feature, wired by a single `registerAllModules`
   - `TestSupport/`
@@ -124,7 +127,7 @@ Editor ──> Backoffice (React SPA) ──────────────
 
 ### 4.4 `packages/shared`
 
-API contracts and schemas for albums, artists and favorites, shared by the API and both frontends.
+API contracts and schemas for the catalog, articles and favorites, shared by the API and both frontends.
 
 ### 4.5 Tooling
 
@@ -140,8 +143,16 @@ API contracts and schemas for albums, artists and favorites, shared by the API a
 
 - Auth0 issues the tokens. The API verifies the access token on every protected route.
 - The user ID is always the `sub` of the verified token. It is never read from the URL or the body. Routes look like `/v1/me/favorites`.
-- The editorial role travels in the Auth0 access token.
-- v1 needs one gate only: "can use the backoffice". The split between editor and admin comes later.
+- Access is decided by the permissions in the Auth0 access token, never by role names. Roles only group permissions:
+
+  | Permission | editor | admin |
+  |---|---|---|
+  | `articles:read`, `articles:write` | yes | yes |
+  | `articles:publish` (step 4) | yes | yes |
+  | `admin`: sections reserved to admins | | yes |
+
+- The owner is an admin. New admin-only features check `admin` or a more specific permission added then.
+- Terraform manages the Auth0 configuration: the API, the backoffice application, roles and permissions.
 
 ## 5. Repository layout
 
@@ -152,17 +163,18 @@ idle-moments/
 │   ├── backoffice/      # React: editorial app
 │   └── api/             # Dockerfile; src/ below
 │       ├── Auth/
-│       ├── Albums/
-│       ├── Artists/
+│       ├── Catalog/
+│       ├── Articles/
 │       ├── Favorites/
 │       ├── Publishing/
 │       └── Config/ DB/ Health/ IoC/ TestSupport/
-├── packages/shared/     # schemas for albums, artists, favorites
-├── terraform/           # cloud-run.tf, artifact-registry.tf, github-actions.tf, project.tf;
-│   │                    # later auth0.tf, database.tf, dns.tf, secrets
+├── packages/shared/     # schemas for the catalog, articles, favorites
+├── terraform/           # cloud-run.tf, artifact-registry.tf, github-actions.tf, project.tf,
+│   │                    # database.tf, secrets.tf; later auth0.tf, dns.tf
 │   └── bootstrap/       # one-time setup of the identity HCP Terraform runs as
 ├── docs/SPEC.md
-├── Makefile             # build, lint, test, docker-build, terraform-fmt, terraform-validate, terraform-plan, check, pr
+├── compose.yaml         # Postgres for local development and tests
+├── Makefile             # db-up, db-down, build, lint, test, docker-build, terraform-fmt, terraform-validate, terraform-plan, check, pr
 └── .github/
     ├── workflows/       # check-on-pr, deploy, daily-build
     └── scripts/         # wait-for-terraform.sh, used by deploy
@@ -176,31 +188,40 @@ idle-moments/
 
 | Audience | Routes |
 |---|---|
-| Public, no token | `GET /health`, `GET /v1/today`, `GET /v1/albums`, `GET /v1/albums/:slug`, `GET /v1/artists`, `GET /v1/artists/:slug` |
+| Public, no token | `GET /health`, `GET /v1/today`, `GET /v1/articles`, `GET /v1/articles/:id`, `GET /v1/artists/:slug`, `GET /v1/albums/:slug`, `GET /v1/songs/:slug` |
 | Signed-in reader | `GET /v1/me/favorites`, `PUT /v1/me/favorites/:kind/:id`, `DELETE /v1/me/favorites/:kind/:id` |
-| Editor | create, read, update for albums and artists including drafts; `POST` to trigger publishing |
+| Editor | create, read, update for artists, albums, songs and articles with their translations, drafts included; `POST` to trigger publishing |
 
 Public routes return published entries only. Drafts and future scheduled entries never leave the API without an editor token.
 
 ## 7. Data model
 
-Postgres. Decided tables and key fields:
+Postgres, database `idle_moments`. The model separates the **catalog**, facts about the music that are not translated, from **articles**, the stories that are translated and published.
 
-- `artists`
-- `albums`: artist foreign key, `status`, `publish_date`, `body`, `spotify_id`, `genres`
-- relations between albums ("related albums")
-- `favorites`: `user_sub`, `kind` (album or artist), target. A unique constraint prevents duplicates, and inserts use `INSERT ... ON CONFLICT DO NOTHING`.
+Catalog:
 
-Audit: each entry records who modified it last and when. There is no full revision history in v1.
+- `artists`: name, `slug`, Spotify ID.
+- `albums`: artist, title, `kind` (`album` or `ep`), `release_year`, `genres`, `slug`, Spotify ID.
+- `songs`: artist, album (optional), title, `release_year`, `slug`, Spotify ID.
+- Albums, songs and artists keep the Spotify oEmbed data resolved when they were saved: title and thumbnail URL.
 
-**Proposed** details:
+Articles:
 
-- A `slug` on albums and artists for URLs.
-- `kind` (album or EP) and `release_year` on albums. The decade index derives from the year.
-- `body` holds Markdown.
-- At most one entry per `publish_date`.
-- A dedicated database `idle_moments` and an application role with limited privileges, instead of the default `neondb` and its owner role.
-- A `development` branch in Neon for local work, so tests never touch production data.
+- `articles`: `type` (`album`, `song` or `artist`), the catalog item the article is about (exactly one, matching the type), `status` (`draft`, `scheduled`, `published`), `publish_date`. At most one article per `publish_date`, whatever its type: that is the article of the day.
+- `article_translations`: the text of an article in one language: `locale` (a BCP 47 tag, `en` first), `title`, `body` (Markdown). One row per article and language.
+- `article_relations`: related articles, chosen by the editor.
+
+A new article type needs a new catalog table and a new value of `type`. A new language needs only new rows in `article_translations`. The decade index derives from `release_year`.
+
+Later, in step 5: `favorites`: `user_sub`, `kind`, target. A unique constraint prevents duplicates, and inserts use `INSERT ... ON CONFLICT DO NOTHING`.
+
+Audit: each row records who changed it last (the editor's `sub`) and when. There is no full revision history in v1.
+
+Database access:
+
+- The database `idle_moments` belongs to the role `idle_moments_migrator`, created by Terraform. Neon makes roles created through its API members of `neon_superuser`, with access to all data and the right to create roles, so this role is used only to run migrations.
+- The API connects as `idle_moments_app`, created with SQL by the migration runner. It can only read and write the rows of the application tables. Terraform generates its password.
+- Migrations are plain SQL files in `apps/api/src/DB/migrations`, applied in order by a small runner of our own and recorded in `schema_migrations`.
 
 ## 8. Publishing flow
 
@@ -220,10 +241,11 @@ Everything is described in `terraform/`, with state in HCP Terraform. Provider c
 
 | Piece | Service | Free allowance relied on (as checked in December 2026) |
 |---|---|---|
-| Public site (and the backoffice, **Proposed**) | Cloudflare Workers static assets | Static asset requests are free |
+| Public site and backoffice | Cloudflare Workers static assets | Static asset requests are free |
 | API | Google Cloud Run | Always-free tier, scales to zero. Keep minimum instances at 0 |
 | API images | Google Artifact Registry | 0.5 GB of storage. An image is about 84 MB compressed |
-| Database | Neon, Free plan | 1 GB per project, 100 CU-hours per month, pauses after 5 idle minutes, never bills overages |
+| Database | Neon, Free plan | 1 GB per project, 100 CU-hours per month shared by all branches, pauses after 5 idle minutes, never bills overages |
+| Database credentials | Google Secret Manager | 6 active secret versions and 10,000 access operations per month |
 | Auth | Auth0, free plan | |
 | Terraform state | HCP Terraform, free plan | Up to 500 resources |
 | CI/CD | GitHub Actions | Free on public repositories |
@@ -239,8 +261,9 @@ Cost guards:
 
 Neon specifics:
 
-- The Neon project was created by hand. Import it into Terraform; do not recreate it.
-- Use the official provider `neondatabase/neon` (in beta at the time of writing).
+- The Neon project was created by hand. Terraform imports it as it is, with `prevent_destroy`, and ignores its settings: they stay managed in the Neon Console until we choose to manage them here.
+- Use the community provider `kislerdm/neon`. The official `neondatabase/neon` is still in beta and does not return role passwords, so Terraform could not store the connection strings in Secret Manager. Reconsider it when it leaves beta and returns passwords.
+- Local development and tests use Postgres 18 in Docker (`compose.yaml`, `make db-up`), not a Neon branch: tests stay fast and isolated, need no secret, and do not spend the compute hours that all branches share. A future staging environment gets its own Neon branch, `staging`.
 - History retention on the Free plan is 6 hours. **Proposed:** a scheduled export of the database as a cheap backup, since entries are written by hand.
 
 Google Cloud:
@@ -252,15 +275,17 @@ Google Cloud:
   - HCP Terraform authenticates with dynamic provider credentials. The identity it runs as (a workload identity pool and the `terraform` service account) cannot be created by Terraform itself, so the owner creates it once with `terraform/bootstrap/bootstrap-gcp.sh`.
   - GitHub Actions authenticates with Workload Identity Federation. Only the `main` branch of `otiums/idle-moments` can get a token, and the deployer service account has roles on single resources only.
 - Terraform creates the Cloud Run service with a placeholder image and ignores later image changes; the `deploy` workflow rolls out new images.
+- The database connection strings live in Secret Manager, written by Terraform, and Cloud Run reads them as environment variables.
+- Migrations run in the Cloud Run job `idle-moments-migrate`: the API image with another command. `deploy` runs it before each rollout, so the credentials that can change the schema never leave Google Cloud.
 
 **Proposed:**
 
-- Hostnames: `idlemoments.otiums.io` for the site, plus one for the API and one for the backoffice. Check certificate coverage for multi-level names on Cloudflare before choosing `api.idlemoments.otiums.io` over a flat name such as `idlemoments-api.otiums.io`.
+- Hostnames, to be chosen in step 3: `idlemoments.otiums.io` for the site, plus one for the API and one for the backoffice. Check certificate coverage for multi-level names on Cloudflare before choosing `api.idlemoments.otiums.io` over a flat name such as `idlemoments-api.otiums.io`.
 
 Workflows in `.github/workflows/`:
 
 - `check-on-pr`: lint, tests, Docker build, `terraform fmt` and `terraform validate`.
-- `deploy`: on merge to the main branch. When the merge changes `terraform/`, it waits for HCP Terraform to apply it, then rolls out the API with the Google identity read from the Terraform outputs.
+- `deploy`: on merge to the main branch. When the merge changes `terraform/`, it waits for HCP Terraform to apply it. Then it builds the image, runs the migration job and rolls out the API, with the Google identity read from the Terraform outputs.
 - `daily-build`: scheduled build of the public site.
 
 HCP Terraform runs plans and applies itself. The workspace is connected to the repository: it plans every pull request that changes `terraform/`, reports the result as the `Terraform Cloud/otiums/idle-moments` check, and auto-applies after the merge. Infrastructure and API live in one repository, so `deploy` waits for that apply: the API never ships before what it needs exists.
@@ -272,7 +297,7 @@ Changes reach production only through pull requests into `main`. The owner revie
 One step at a time. Each step ends with something that works online.
 
 1. **Skeleton and infrastructure.** Monorepo, Terraform, pipeline, and the API's health endpoint reachable online.
-2. **Content model and minimal backoffice.** API for albums and artists, simple forms, Markdown textarea.
+2. **Content model and minimal backoffice.** Catalog and articles in the database, the API to edit them, simple forms, Markdown textarea.
 3. **Public site from the database.** Album page, artist page, cross-links.
 4. **Publishing.** Statuses, scheduling, preview, "Publish" starts a build.
 5. **Accounts and favorites.**
@@ -286,11 +311,16 @@ Done criteria for step 1 (**Proposed**):
 - `terraform validate` passes and `terraform plan` runs against HCP Terraform.
 - After the owner merges the pull request, HCP Terraform applies, `deploy` ships the API, and the API answers on `/health` from Cloud Run.
 
+Done criteria for step 2:
+
+- An editor signs in to the backoffice online with Auth0, creates and edits an artist, an album and an article about it with its English text, and the data is stored in Neon.
+- The API's editing routes answer 401 without a token and 403 without the needed permission.
+
 ## 11. Out of scope for v1
 
 - Image and media upload
 - Full revision history of entries
-- Multiple editorial roles
+- Roles beyond admin and editor
 - Push notifications
 - Native app
 - GraphQL, message queues, Kubernetes, multiple backend services
@@ -299,11 +329,8 @@ Done criteria for step 1 (**Proposed**):
 
 | Topic | Notes |
 |---|---|
-| Language of the site content | Italian, English or both: not decided |
 | Time zone of "the day" | Not decided. **Proposed:** Europe/Rome |
-| Hostnames | See section 9. Until then the API answers on its default `*.run.app` URL |
-| Where the backoffice is hosted | **Proposed:** Cloudflare, like the public site |
+| Hostnames | To be chosen in step 3 (section 9). Until then the API answers on its `*.run.app` URL and the backoffice on its `*.workers.dev` URL |
 | Rich editor | TipTap or Lexical, to be chosen in step 6 |
-| Auth0 names | To be filled in section 2 |
-| Staging environment | None for now. Reconsider from step 2, with a `develop` branch and its own Cloud Run service, HCP workspace and Neon branch |
+| Staging environment | None for now. When needed: a `develop` branch, its own Cloud Run service and HCP workspace, and the Neon branch `staging` |
 | Public name | Review "Idle Moments" before a real launch (section 2) |
