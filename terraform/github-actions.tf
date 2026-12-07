@@ -59,3 +59,16 @@ resource "google_service_account_iam_member" "deployer_acts_as_api" {
   role               = "roles/iam.serviceAccountUser"
   member             = google_service_account.deployer.member
 }
+
+resource "google_cloud_run_v2_job_iam_member" "deployer_migrate" {
+  name     = google_cloud_run_v2_job.migrate.name
+  location = google_cloud_run_v2_job.migrate.location
+  role     = "roles/run.developer"
+  member   = google_service_account.deployer.member
+}
+
+resource "google_service_account_iam_member" "deployer_acts_as_migrator" {
+  service_account_id = google_service_account.migrator.name
+  role               = "roles/iam.serviceAccountUser"
+  member             = google_service_account.deployer.member
+}

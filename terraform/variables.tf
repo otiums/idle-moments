@@ -15,3 +15,9 @@ variable "github_repository" {
   type        = string
   default     = "otiums/idle-moments"
 }
+
+variable "neon_project_id" {
+  description = "The Neon project, created by hand in the Neon Console and imported."
+  type        = string
+  default     = "raspy-frog-45337683"
+}
