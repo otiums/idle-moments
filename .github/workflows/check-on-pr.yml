@@ -11,8 +11,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  make-pr:
-    name: make pr
+  make-check:
+    name: make check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -34,7 +34,7 @@ jobs:
           terraform_version: ${{ steps.versions.outputs.terraform }}
           terraform_wrapper: false
 
-      - run: make pr
+      - run: make check
 
   terraform-plan:
     name: terraform plan

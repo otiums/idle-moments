@@ -1,10 +1,11 @@
-# Every target a pull request must pass is listed in `pr`.
-# `terraform-plan` is not: it runs in HCP Terraform and needs credentials,
-# so the check-on-pr workflow runs it as a separate job.
+# `check` runs everything a pull request must pass; CI runs it too.
+# `pr` runs `check`, pushes the current branch and opens its pull request.
+# `terraform plan` is not in `check`: it runs in HCP Terraform and needs
+# credentials, so the check-on-pr workflow runs it as a separate job.
 
 API_IMAGE ?= idle-moments-api:local
 
-.PHONY: install build typecheck lint test docker-build terraform-fmt terraform-validate terraform-plan pr
+.PHONY: install build typecheck lint test docker-build terraform-fmt terraform-validate terraform-plan check pr
 
 install:
 	pnpm install --frozen-lockfile
@@ -33,9 +34,28 @@ terraform-validate:
 	terraform -chdir=terraform init -backend=false -input=false > /dev/null
 	terraform -chdir=terraform validate
 
-# Needs `terraform login` and the one-time setup in terraform/bootstrap/README.md.
+# A speculative plan in HCP Terraform; it never changes anything.
+# Needs `terraform login` with access to the otiums organization.
 terraform-plan:
 	terraform -chdir=terraform init -input=false
 	terraform -chdir=terraform plan -input=false
 
-pr: install lint typecheck test docker-build terraform-fmt terraform-validate
+check: install lint typecheck test docker-build terraform-fmt terraform-validate
+
+# Changes reach main only through pull requests. Applies and deploys run
+# in the deploy workflow after the merge, never from here.
+pr:
+	@branch="$$(git branch --show-current)"; \
+	if [ "$$branch" = "main" ]; then \
+	  echo "You are on main: create a branch first." >&2; exit 1; \
+	fi; \
+	if ! git diff --quiet || ! git diff --cached --quiet; then \
+	  echo "Commit or stash your changes first: only commits are pushed." >&2; exit 1; \
+	fi
+	$(MAKE) check
+	git push --set-upstream origin "$$(git branch --show-current)"
+	@if gh pr view --json url --jq .url > /dev/null 2>&1; then \
+	  echo "Pull request updated: $$(gh pr view --json url --jq .url)"; \
+	else \
+	  gh pr create --base main --fill; \
+	fi
