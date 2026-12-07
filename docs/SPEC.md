@@ -37,7 +37,7 @@ Goals that shape every technical choice:
 | Product name | Idle Moments |
 | Parent brand | Otium's (display name), `otiums` (identifier) |
 | Domain | `otiums.io`, registered on Cloudflare |
-| GitHub | organization `otiums`, repository `otiums/idle-moments` (private for now) |
+| GitHub | organization `otiums` (Free plan), repository `otiums/idle-moments`, public since 7 December 2026 |
 | Google Cloud | organization `otiums`, project name "Idle Moments", project ID `otiums-idle-moments` |
 | Neon | organization "Otium's", project `idle-moments`, project ID `raspy-frog-45337683`, region `aws-eu-central-1` (Frankfurt), Postgres 18, default branch `production` |
 | Auth0 | tenant exists; name and region to be filled in by the owner |
@@ -167,7 +167,7 @@ idle-moments/
     └── scripts/         # wait-for-terraform.sh, used by deploy
 ```
 
-`make check` is the single command that runs everything a pull request must pass, except `terraform plan`: HCP Terraform plans every pull request itself and reports it as a check (`make terraform-plan` runs a speculative plan locally). `make pr` runs `make check`, pushes the branch and opens its pull request to `main`.
+`make check` is the single command that runs everything a pull request must pass, except `terraform plan`: HCP Terraform plans every pull request itself and reports it as a check (`make terraform-plan` runs a speculative plan locally). `make pr` runs `make check`, pushes the branch and opens one pull request into each branch listed in `PR_BASES`, titled `[<base>] <branch>`. For now `PR_BASES` is only `main`.
 
 ## 6. API
 
@@ -225,7 +225,7 @@ Everything is described in `terraform/`, with state in HCP Terraform. Provider c
 | Database | Neon, Free plan | 1 GB per project, 100 CU-hours per month, pauses after 5 idle minutes, never bills overages |
 | Auth | Auth0, free plan | |
 | Terraform state | HCP Terraform, free plan | Up to 500 resources |
-| CI/CD | GitHub Actions | 2,000 minutes per month while private, free on public repositories |
+| CI/CD | GitHub Actions | Free on public repositories |
 | DNS, email forwarding | Cloudflare | Free. Forwarding for the domain is already set up |
 
 Fixed cost: the `otiums.io` domain only.
@@ -303,8 +303,7 @@ Done criteria for step 1 (**Proposed**):
 | Hostnames | See section 9. Until then the API answers on its default `*.run.app` URL |
 | Where the backoffice is hosted | **Proposed:** Cloudflare, like the public site |
 | Rich editor | TipTap or Lexical, to be chosen in step 6 |
-| License | None yet. Choose one before the repository becomes public |
-| Repository visibility | Private now. Make it public once the skeleton is in place |
+| License | None yet. The repository is public, so until one is chosen the code is visible but all rights are reserved. **Proposed:** MIT for the code; the stories live in the database, not in the repository |
 | Auth0 names | To be filled in section 2 |
 | Staging environment | None for now. Reconsider from step 2, with a `develop` branch and its own Cloud Run service, HCP workspace and Neon branch |
 | Public name | Review "Idle Moments" before a real launch (section 2) |
