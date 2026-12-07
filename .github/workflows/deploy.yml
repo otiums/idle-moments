@@ -100,10 +100,36 @@ jobs:
 
       # The job reads the database credentials from Secret Manager, so the ones
       # that can change the schema never reach this runner or its public logs.
+      # Following an execution with --wait needs read access to the whole
+      # project; the job's own status, which the deployer can read, says how
+      # its latest execution ended.
       - name: Migrate the database
         run: |
+          latest() {
+            gcloud run jobs describe "$MIGRATION_JOB" --region "$REGION" \
+              --format='value(status.latestCreatedExecution.name,status.latestCreatedExecution.completionStatus)'
+          }
           gcloud run jobs update "$MIGRATION_JOB" --region "$REGION" --image "$IMAGE" --quiet
-          gcloud run jobs execute "$MIGRATION_JOB" --region "$REGION" --wait --quiet
+          read -r previous _ < <(latest) || true
+          gcloud run jobs execute "$MIGRATION_JOB" --region "$REGION" --async --quiet
+          for _ in $(seq 1 60); do
+            read -r execution outcome < <(latest) || true
+            if [ -n "$execution" ] && [ "$execution" != "$previous" ]; then
+              case "$outcome" in
+                EXECUTION_SUCCEEDED)
+                  echo "Migrations applied by $execution"
+                  exit 0
+                  ;;
+                EXECUTION_FAILED | EXECUTION_CANCELLED)
+                  echo "::error::Migration $execution ended with $outcome. Its logs are in Cloud Logging, under the job $MIGRATION_JOB."
+                  exit 1
+                  ;;
+              esac
+            fi
+            sleep 10
+          done
+          echo "::error::The migration did not finish in 10 minutes."
+          exit 1
 
       - name: Roll out the new revision
         run: gcloud run services update "$SERVICE" --region "$REGION" --image "$IMAGE" --quiet
