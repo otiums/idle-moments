@@ -33,12 +33,14 @@ One album a day, with its story. A static public site, a REST API and an editori
 
 ## Commands
 
-Requirements: Node 26, pnpm 12, Docker running, Terraform through tfenv (`.terraform-version`).
+Requirements: Node 26, pnpm 12, Docker running (for the image and the local Postgres), Terraform through tfenv (`.terraform-version`).
 
 - `pnpm install`: install the workspace.
 - `make check`: everything a pull request must pass: lint, type check, tests, Docker build, `terraform fmt` and `validate`.
 - `make pr`: `make check`, then push the branch and open one pull request into each branch in `PR_BASES` (only `main` for now), titled `[<base>] <branch>`. A pull request already open is reported, not duplicated.
 - `pnpm build`, `pnpm test`, `pnpm lint`, `pnpm format`: one step at a time.
+- `make db-up` / `make db-down`: start or stop Postgres 18 in Docker (port 54329). Tests create their own databases in it.
+- `cp apps/api/.env.example apps/api/.env`, then `pnpm --filter @idle-moments/api migrate`: migrate the local database and create the API's role.
 - `pnpm --filter @idle-moments/api dev`: run the API locally with reload, on http://localhost:8080/health.
 - `pnpm --filter @idle-moments/api start`: run the built API.
 - `make docker-build`: build the API image as `idle-moments-api:local`.
