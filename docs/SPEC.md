@@ -41,7 +41,7 @@ Goals that shape every technical choice:
 | Google Cloud | organization `otiums`, project name "Idle Moments", project ID `otiums-idle-moments` |
 | Neon | organization "Otium's", project `idle-moments`, project ID `raspy-frog-45337683`, region `aws-eu-central-1` (Frankfurt), Postgres 18, default branch `production` |
 | Auth0 | tenant exists; name and region to be filled in by the owner |
-| HCP Terraform | organization `otiums`, workspace `idle-moments` (CLI-driven, runs started from GitHub Actions) |
+| HCP Terraform | organization `otiums`, workspace `idle-moments`, connected to the repository through the HCP Terraform GitHub App (working directory `terraform`, auto-apply) |
 | Google Cloud resources | region `europe-west3` (Frankfurt); Cloud Run service `idle-moments-api`; Artifact Registry repository `idle-moments` |
 
 Notes:
@@ -162,10 +162,12 @@ idle-moments/
 │   └── bootstrap/       # one-time setup of the identity HCP Terraform runs as
 ├── docs/SPEC.md
 ├── Makefile             # build, lint, test, docker-build, terraform-fmt, terraform-validate, terraform-plan, check, pr
-└── .github/workflows/   # check-on-pr, deploy, daily-build
+└── .github/
+    ├── workflows/       # check-on-pr, deploy, daily-build
+    └── scripts/         # wait-for-terraform.sh, used by deploy
 ```
 
-`make check` is the single command that runs everything a pull request must pass, except `terraform plan`: that needs HCP Terraform credentials, so `check-on-pr` runs it as a separate job (`make terraform-plan` locally). `make pr` runs `make check`, pushes the branch and opens its pull request to `main`.
+`make check` is the single command that runs everything a pull request must pass, except `terraform plan`: HCP Terraform plans every pull request itself and reports it as a check (`make terraform-plan` runs a speculative plan locally). `make pr` runs `make check`, pushes the branch and opens its pull request to `main`.
 
 ## 6. API
 
@@ -256,11 +258,13 @@ Google Cloud:
 
 Workflows in `.github/workflows/`:
 
-- `check-on-pr`: lint, tests, `terraform validate` and `terraform plan`.
-- `deploy`: on merge to the main branch, `terraform apply` and then the API rollout, which reads its Google identity from the Terraform outputs.
-
-Changes reach production only through pull requests into `main`. The owner reviews the plan on the pull request; merging it is the approval to apply and deploy. Nobody applies or deploys from a laptop. There is no `develop` branch: it would only make sense with a staging environment (see section 12).
+- `check-on-pr`: lint, tests, Docker build, `terraform fmt` and `terraform validate`.
+- `deploy`: on merge to the main branch. When the merge changes `terraform/`, it waits for HCP Terraform to apply it, then rolls out the API with the Google identity read from the Terraform outputs.
 - `daily-build`: scheduled build of the public site.
+
+HCP Terraform runs plans and applies itself. The workspace is connected to the repository: it plans every pull request that changes `terraform/`, reports the result as the `Terraform Cloud/otiums/idle-moments` check, and auto-applies after the merge. Infrastructure and API live in one repository, so `deploy` waits for that apply: the API never ships before what it needs exists.
+
+Changes reach production only through pull requests into `main`. The owner reviews the plan on the pull request; merging it is the approval to apply and deploy. Nobody applies or deploys from a laptop: HCP Terraform refuses applies from the command line on a workspace connected to a repository. There is no `develop` branch: it would only make sense with a staging environment (see section 12).
 
 ## 10. Build order
 
@@ -279,7 +283,7 @@ Done criteria for step 1 (**Proposed**):
 - `apps/api` starts locally, validates its configuration, and answers on `/healthz`.
 - `make check` passes locally and `check-on-pr` passes on a pull request.
 - `terraform validate` passes and `terraform plan` runs against HCP Terraform.
-- After the owner merges the pull request, `deploy` applies Terraform and the API answers on `/healthz` from Cloud Run.
+- After the owner merges the pull request, HCP Terraform applies, `deploy` ships the API, and the API answers on `/healthz` from Cloud Run.
 
 ## 11. Out of scope for v1
 

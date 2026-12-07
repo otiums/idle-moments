@@ -15,7 +15,7 @@ One album a day, with its story. A static public site, a REST API and an editori
 ## Hard rules
 
 - Never commit secrets, tokens, connection strings or `.env` files. Do not print them in the chat either.
-- Terraform applies and deploys run only in the `deploy` workflow, after the owner merges a pull request whose plan they reviewed. Never run `terraform apply` or deploy from a laptop, and never merge pull requests. `terraform fmt`, `validate` and `plan` are fine.
+- Infrastructure is applied only by HCP Terraform, and the API deployed only by the `deploy` workflow, after the owner merges a pull request whose plan they reviewed. Never run `terraform apply` or deploy from a laptop, and never merge pull requests. `terraform fmt`, `validate` and `plan` are fine.
 - Never create or change cloud resources outside that pipeline (for example the one-time bootstrap in `terraform/bootstrap/`) without the owner's explicit confirmation.
 - Everything must stay inside free tiers. Flag anything that could cost money before creating it.
 - Accounts, passwords and payments are handled by the owner, not by you.
