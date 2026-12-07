@@ -30,7 +30,9 @@ ROLES=(
   roles/serviceusage.serviceUsageAdmin
 )
 
-gcp() { gcloud --project "$PROJECT_ID" --quiet "$@"; }
+# Bill API quota to this project, not to the shared gcloud client project,
+# whose quota other users can exhaust.
+gcp() { gcloud --project "$PROJECT_ID" --billing-project "$PROJECT_ID" --quiet "$@"; }
 
 echo "Enabling the APIs that workload identity federation needs"
 gcp services enable \
