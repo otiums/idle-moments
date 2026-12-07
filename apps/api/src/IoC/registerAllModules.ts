@@ -1,6 +1,8 @@
 import type { DependencyContainer } from "tsyringe";
 import type { Config } from "../Config/config.js";
+import { registerArticlesModule } from "./ArticlesModule.js";
 import { registerAuthModule } from "./AuthModule.js";
+import { registerCatalogModule } from "./CatalogModule.js";
 import { registerConfigModule } from "./ConfigModule.js";
 import { registerDbModule } from "./DbModule.js";
 import { registerHealthModule } from "./HealthModule.js";
@@ -11,4 +13,6 @@ export function registerAllModules(container: DependencyContainer, config: Confi
   registerDbModule(container, config);
   registerAuthModule(container, config);
   registerHealthModule(container);
+  registerCatalogModule(container);
+  registerArticlesModule(container);
 }
