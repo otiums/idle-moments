@@ -1,6 +1,8 @@
 # Every target a pull request must pass is listed in `pr`.
 
-.PHONY: install build typecheck lint test pr
+API_IMAGE ?= idle-moments-api:local
+
+.PHONY: install build typecheck lint test docker-build pr
 
 install:
 	pnpm install --frozen-lockfile
@@ -18,4 +20,7 @@ lint:
 test: build
 	pnpm test
 
-pr: install lint typecheck test
+docker-build:
+	docker build -f apps/api/Dockerfile -t $(API_IMAGE) .
+
+pr: install lint typecheck test docker-build
