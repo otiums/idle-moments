@@ -15,7 +15,8 @@ One album a day, with its story. A static public site, a REST API and an editori
 ## Hard rules
 
 - Never commit secrets, tokens, connection strings or `.env` files. Do not print them in the chat either.
-- Never run `terraform apply`, deploy, or create or change cloud resources without the owner's explicit confirmation. `terraform fmt`, `validate` and `plan` are fine.
+- Terraform applies and deploys run only in the `deploy` workflow, after the owner merges a pull request whose plan they reviewed. Never run `terraform apply` or deploy from a laptop, and never merge pull requests. `terraform fmt`, `validate` and `plan` are fine.
+- Never create or change cloud resources outside that pipeline (for example the one-time bootstrap in `terraform/bootstrap/`) without the owner's explicit confirmation.
 - Everything must stay inside free tiers. Flag anything that could cost money before creating it.
 - Accounts, passwords and payments are handled by the owner, not by you.
 - No audio files, no lyrics, no downloaded or edited cover art (SPEC section 3).
@@ -28,18 +29,19 @@ One album a day, with its story. A static public site, a REST API and an editori
 - API: feature folders, tests next to the code, one `tsyringe` module per feature wired by `registerAllModules`, configuration validated at startup, expected failures returned as `Result` values.
 - Backoffice: route guards around authenticated pages.
 - Shared request and response schemas live in `packages/shared`.
-- `make pr` runs everything a pull request must pass. Run it before opening one.
+- `make check` runs everything a pull request must pass. `make pr` runs it, pushes the branch and opens its pull request.
 
 ## Commands
 
 Requirements: Node 26, pnpm 12, Docker running, Terraform through tfenv (`.terraform-version`).
 
 - `pnpm install`: install the workspace.
-- `make pr`: everything a pull request must pass: lint, type check, tests, Docker build, `terraform fmt` and `validate`.
+- `make check`: everything a pull request must pass: lint, type check, tests, Docker build, `terraform fmt` and `validate`.
+- `make pr`: `make check`, then push the branch and open its pull request to `main` (or report the one already open).
 - `pnpm build`, `pnpm test`, `pnpm lint`, `pnpm format`: one step at a time.
 - `pnpm --filter @idle-moments/api dev`: run the API locally with reload, on http://localhost:8080/healthz.
 - `pnpm --filter @idle-moments/api start`: run the built API.
 - `make docker-build`: build the API image as `idle-moments-api:local`.
-- `make terraform-plan`: plan in HCP Terraform. Needs `terraform login` and the setup in `terraform/bootstrap/README.md`.
+- `make terraform-plan`: a speculative plan in HCP Terraform. Needs `terraform login` with access to the `otiums` organization, and the setup in `terraform/bootstrap/README.md`.
 
 gcloud has a configuration per project. Use `idle-moments` for this one (`gcloud config configurations activate idle-moments`), and check which one is active before any command.

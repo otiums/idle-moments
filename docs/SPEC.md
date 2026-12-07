@@ -41,7 +41,7 @@ Goals that shape every technical choice:
 | Google Cloud | organization `otiums`, project name "Idle Moments", project ID `otiums-idle-moments` |
 | Neon | organization "Otium's", project `idle-moments`, project ID `raspy-frog-45337683`, region `aws-eu-central-1` (Frankfurt), Postgres 18, default branch `production` |
 | Auth0 | tenant exists; name and region to be filled in by the owner |
-| HCP Terraform | organization exists; name to be filled in by the owner. Workspace `idle-moments` |
+| HCP Terraform | organization `otiums`, workspace `idle-moments` (CLI-driven, runs started from GitHub Actions) |
 | Google Cloud resources | region `europe-west3` (Frankfurt); Cloud Run service `idle-moments-api`; Artifact Registry repository `idle-moments` |
 
 Notes:
@@ -161,11 +161,11 @@ idle-moments/
 │   │                    # later auth0.tf, database.tf, dns.tf, secrets
 │   └── bootstrap/       # one-time setup of the identity HCP Terraform runs as
 ├── docs/SPEC.md
-├── Makefile             # build, lint, test, docker-build, terraform-fmt, terraform-validate, terraform-plan, pr
+├── Makefile             # build, lint, test, docker-build, terraform-fmt, terraform-validate, terraform-plan, check, pr
 └── .github/workflows/   # check-on-pr, deploy, daily-build
 ```
 
-`make pr` is the single command that runs everything a pull request must pass, except `terraform plan`: that needs HCP Terraform credentials, so `check-on-pr` runs it as a separate job (`make terraform-plan` locally).
+`make check` is the single command that runs everything a pull request must pass, except `terraform plan`: that needs HCP Terraform credentials, so `check-on-pr` runs it as a separate job (`make terraform-plan` locally). `make pr` runs `make check`, pushes the branch and opens its pull request to `main`.
 
 ## 6. API
 
@@ -257,7 +257,9 @@ Google Cloud:
 Workflows in `.github/workflows/`:
 
 - `check-on-pr`: lint, tests, `terraform validate` and `terraform plan`.
-- `deploy`: on merge to the main branch.
+- `deploy`: on merge to the main branch, `terraform apply` and then the API rollout, which reads its Google identity from the Terraform outputs.
+
+Changes reach production only through pull requests into `main`. The owner reviews the plan on the pull request; merging it is the approval to apply and deploy. Nobody applies or deploys from a laptop. There is no `develop` branch: it would only make sense with a staging environment (see section 12).
 - `daily-build`: scheduled build of the public site.
 
 ## 10. Build order
@@ -275,9 +277,9 @@ Done criteria for step 1 (**Proposed**):
 
 - The monorepo installs and builds with one command.
 - `apps/api` starts locally, validates its configuration, and answers on `/healthz`.
-- `make pr` passes locally and `check-on-pr` passes on a pull request.
+- `make check` passes locally and `check-on-pr` passes on a pull request.
 - `terraform validate` passes and `terraform plan` runs against HCP Terraform.
-- After the owner approves the apply, the API answers on `/healthz` from Cloud Run.
+- After the owner merges the pull request, `deploy` applies Terraform and the API answers on `/healthz` from Cloud Run.
 
 ## 11. Out of scope for v1
 
@@ -299,5 +301,6 @@ Done criteria for step 1 (**Proposed**):
 | Rich editor | TipTap or Lexical, to be chosen in step 6 |
 | License | None yet. Choose one before the repository becomes public |
 | Repository visibility | Private now. Make it public once the skeleton is in place |
-| Auth0 and HCP Terraform names | To be filled in section 2 |
+| Auth0 names | To be filled in section 2 |
+| Staging environment | None for now. Reconsider from step 2, with a `develop` branch and its own Cloud Run service, HCP workspace and Neon branch |
 | Public name | Review "Idle Moments" before a real launch (section 2) |
