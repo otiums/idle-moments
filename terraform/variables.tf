@@ -23,9 +23,9 @@ variable "neon_project_id" {
 }
 
 variable "auth0_domain" {
-  description = "Domain of the Auth0 tenant otiums (region EU-2)."
+  description = "Domain of the Auth0 tenant otiums."
   type        = string
-  default     = "otiums.eu2.auth0.com"
+  default     = "otiums.eu.auth0.com"
 }
 
 variable "backoffice_urls" {

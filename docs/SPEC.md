@@ -42,7 +42,7 @@ Goals that shape every technical choice:
 | License | MIT for the code (`LICENSE`, copyright "Otium's"). The album stories live in the database and are not covered |
 | Google Cloud | organization `otiums`, project name "Idle Moments", project ID `otiums-idle-moments` |
 | Neon | organization "Otium's", project `idle-moments`, project ID `raspy-frog-45337683`, region `aws-eu-central-1` (Frankfurt), Postgres 18, default branch `production`, database `idle_moments`, roles `idle_moments_migrator` and `idle_moments_app` |
-| Auth0 | tenant `otiums`, region EU-2, domain `otiums.eu2.auth0.com` |
+| Auth0 | tenant `otiums` (EU), domain `otiums.eu.auth0.com`. API audience `https://idle-moments.otiums.io/api`, applications "Idle Moments Backoffice" (single-page) and "Terraform" (machine-to-machine, created by hand) |
 | HCP Terraform | organization `otiums`, workspace `idle-moments`, connected to the repository through the HCP Terraform GitHub App (working directory `terraform`, auto-apply) |
 | Google Cloud resources | region `europe-west3` (Frankfurt); Cloud Run service `idle-moments-api` and job `idle-moments-migrate`; Artifact Registry repository `idle-moments`; Secret Manager secrets `idle-moments-database-app-url` and `idle-moments-database-migrator-url` |
 
@@ -152,7 +152,10 @@ API contracts and schemas for the catalog, articles and favorites, shared by the
   | `admin`: sections reserved to admins | | yes |
 
 - The owner is an admin. New admin-only features check `admin` or a more specific permission added then.
-- Terraform manages the Auth0 configuration: the API, the backoffice application, roles and permissions.
+- Terraform manages the Auth0 configuration: the API, the backoffice application, roles and permissions. It authenticates to Auth0 as the machine-to-machine application "Terraform", which the owner created by hand with only the Management API permissions it needs; its credentials are variables of the HCP workspace.
+- The API verifies access tokens itself with `jose`: RS256 signature against Auth0's published keys, issuer, audience and expiry. A missing or invalid token gets 401, a valid token without the needed permission gets 403.
+- The audience `https://idle-moments.otiums.io/api` is a name, not a URL that must answer, so it does not change when hostnames are chosen.
+- The backoffice keeps its session with rotating refresh tokens that expire: 15 days unused, 30 days at most.
 
 ## 5. Repository layout
 
@@ -189,7 +192,7 @@ idle-moments/
 | Audience | Routes |
 |---|---|
 | Public, no token | `GET /health`, `GET /v1/today`, `GET /v1/articles`, `GET /v1/articles/:id`, `GET /v1/artists/:slug`, `GET /v1/albums/:slug`, `GET /v1/songs/:slug` |
-| Signed-in reader | `GET /v1/me/favorites`, `PUT /v1/me/favorites/:kind/:id`, `DELETE /v1/me/favorites/:kind/:id` |
+| Signed-in user | `GET /v1/me` (the user and their permissions), `GET /v1/me/favorites`, `PUT /v1/me/favorites/:kind/:id`, `DELETE /v1/me/favorites/:kind/:id` |
 | Editor | create, read, update for artists, albums, songs and articles with their translations, drafts included; `POST` to trigger publishing |
 
 Public routes return published entries only. Drafts and future scheduled entries never leave the API without an editor token.
