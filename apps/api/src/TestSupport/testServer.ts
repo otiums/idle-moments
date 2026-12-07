@@ -3,9 +3,16 @@ import type { AddressInfo } from "node:net";
 import { container } from "tsyringe";
 import { createApp } from "../app.js";
 import type { Config } from "../Config/config.js";
+import { DB_POOL } from "../DB/pool.js";
 import { registerAllModules } from "../IoC/registerAllModules.js";
 
-export const testConfig: Config = { nodeEnv: "test", port: 0, appVersion: "test" };
+export const testConfig: Config = {
+  nodeEnv: "test",
+  port: 0,
+  appVersion: "test",
+  // Never connected to unless a test passes its own database.
+  databaseUrl: "postgresql://unused:unused@127.0.0.1:9/unused",
+};
 
 export interface TestServer {
   readonly baseUrl: string;
@@ -23,8 +30,8 @@ export async function startTestServer(overrides: Partial<Config> = {}): Promise<
 
   return {
     baseUrl: `http://127.0.0.1:${String(port)}`,
-    close: () =>
-      new Promise((resolve, reject) => {
+    async close() {
+      await new Promise<void>((resolve, reject) => {
         server.close((error) => {
           if (error) {
             reject(error);
@@ -32,6 +39,8 @@ export async function startTestServer(overrides: Partial<Config> = {}): Promise<
             resolve();
           }
         });
-      }),
+      });
+      await testContainer.resolve(DB_POOL).end();
+    },
   };
 }

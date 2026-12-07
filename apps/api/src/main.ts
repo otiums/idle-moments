@@ -3,6 +3,7 @@ import "reflect-metadata";
 import { container } from "tsyringe";
 import { createApp } from "./app.js";
 import { loadConfig } from "./Config/config.js";
+import { DB_POOL } from "./DB/pool.js";
 import { registerAllModules } from "./IoC/registerAllModules.js";
 import { log } from "./log.js";
 
@@ -29,7 +30,9 @@ function main(): void {
   // Cloud Run sends SIGTERM before it stops an instance.
   process.once("SIGTERM", () => {
     log("INFO", "SIGTERM received, closing the server");
-    server.close();
+    server.close(() => {
+      void container.resolve(DB_POOL).end();
+    });
   });
 }
 
