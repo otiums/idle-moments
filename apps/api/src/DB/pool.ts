@@ -1,6 +1,10 @@
 import pg from "pg";
 import type { InjectionToken } from "tsyringe";
 
+// Return `date` columns as the YYYY-MM-DD text Postgres sends: turning them
+// into a JavaScript Date would shift them by the server's time zone.
+pg.types.setTypeParser(pg.types.builtins.DATE, (value) => value);
+
 /** The API's connection pool, opened lazily on the first query. */
 export const DB_POOL: InjectionToken<pg.Pool> = Symbol("DbPool");
 

@@ -193,9 +193,16 @@ idle-moments/
 |---|---|
 | Public, no token | `GET /health`, `GET /v1/today`, `GET /v1/articles`, `GET /v1/articles/:id`, `GET /v1/artists/:slug`, `GET /v1/albums/:slug`, `GET /v1/songs/:slug` |
 | Signed-in user | `GET /v1/me` (the user and their permissions), `GET /v1/me/favorites`, `PUT /v1/me/favorites/:kind/:id`, `DELETE /v1/me/favorites/:kind/:id` |
-| Editor | create, read, update for artists, albums, songs and articles with their translations, drafts included; `POST` to trigger publishing |
+| Editor | `GET`, `POST` `/v1/editor/{artists,albums,songs,articles}`; `GET`, `PATCH` `/v1/editor/{artists,albums,songs}/:id`; `GET /v1/editor/articles/:id`; `PUT /v1/editor/articles/:id/translations/:locale`; later a `POST` to trigger publishing |
 
 Public routes return published entries only. Drafts and future scheduled entries never leave the API without an editor token.
+
+Editor routes (decided in step 2):
+
+- They live under `/v1/editor/` and see drafts. Reading needs `articles:read`, writing `articles:write`. There is no deletion in v1.
+- Invalid input gets 400 with the issues field by field; a slug, Spotify ID or publish date already used gets 409; a reference to an artist, album or song that does not exist gets 400 `invalid_reference`.
+- `PATCH` changes only the fields it sends. A translation `PUT` writes the whole text of one language and answers 201 when it adds the language.
+- Every write records the editor's `sub` and the time.
 
 ## 7. Data model
 
