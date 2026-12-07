@@ -21,3 +21,15 @@ variable "neon_project_id" {
   type        = string
   default     = "raspy-frog-45337683"
 }
+
+variable "auth0_domain" {
+  description = "Domain of the Auth0 tenant otiums (region EU-2)."
+  type        = string
+  default     = "otiums.eu2.auth0.com"
+}
+
+variable "backoffice_urls" {
+  description = "Where the backoffice runs: Auth0 accepts logins and logouts from these origins only."
+  type        = list(string)
+  default     = ["http://localhost:5173"]
+}

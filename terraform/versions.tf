@@ -13,6 +13,10 @@ terraform {
   }
 
   required_providers {
+    auth0 = {
+      source  = "auth0/auth0"
+      version = "~> 1.64"
+    }
     google = {
       source  = "hashicorp/google"
       version = "~> 8.12"

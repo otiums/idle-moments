@@ -31,6 +31,16 @@ resource "google_cloud_run_v2_service" "api" {
       }
 
       env {
+        name  = "AUTH0_DOMAIN"
+        value = var.auth0_domain
+      }
+
+      env {
+        name  = "AUTH0_AUDIENCE"
+        value = auth0_resource_server.api.identifier
+      }
+
+      env {
         name = "DATABASE_URL"
         value_source {
           secret_key_ref {
