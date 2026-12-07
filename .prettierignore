@@ -1,0 +1,6 @@
+# Prose is written by hand; Prettier formats code and configuration only.
+*.md
+pnpm-lock.yaml
+dist/
+coverage/
+.terraform/

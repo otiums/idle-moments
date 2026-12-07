@@ -1,0 +1,51 @@
+# Bootstrap: let HCP Terraform manage Google Cloud
+
+Terraform runs in HCP Terraform and authenticates to Google Cloud with
+[dynamic provider credentials](https://developer.hashicorp.com/terraform/cloud-docs/workspaces/dynamic-provider-credentials/gcp-configuration):
+every run gets a short-lived token. There is no service account key.
+
+Terraform cannot create the identity it runs as, so the owner creates it once
+with `bootstrap-gcp.sh`. It creates, in `otiums-idle-moments`:
+
+- the workload identity pool `hcp-terraform`, with an OIDC provider that only
+  trusts runs of the `idle-moments` workspace of the `otiums` organization;
+- the service account `terraform`, with the roles needed for what
+  `terraform/` manages (Cloud Run, Artifact Registry, service accounts,
+  workload identity pools, enabled APIs).
+
+All of it is free.
+
+## Steps
+
+1. In HCP Terraform, organization `otiums`, create the workspace
+   `idle-moments`.
+
+2. Run the script with the gcloud configuration of this project. It can be
+   run again safely.
+
+   ```sh
+   gcloud config configurations activate idle-moments
+   terraform/bootstrap/bootstrap-gcp.sh
+   ```
+
+3. Add the three environment variables the script prints to the workspace
+   (Variables, "Environment variable", not sensitive).
+
+4. Connect the workspace to this repository (Settings, Version Control):
+
+   - repository `otiums/idle-moments`, through the HCP Terraform GitHub App;
+   - Terraform working directory: `terraform`;
+   - apply method: auto-apply, so merging a pull request is the approval;
+   - automatic run triggering: only when files in `/terraform/**/*` change;
+   - automatic speculative plans on pull requests: on.
+
+   In Settings, General, set the Terraform version to the one in
+   `.terraform-version`.
+
+5. Create a team API token for the `owners` team of `otiums` and store it in
+   GitHub as the repository secret `TF_API_TOKEN`. The `deploy` workflow uses
+   it to wait for the apply and read the Terraform outputs.
+
+From then on HCP Terraform plans every pull request, reports the plan as a
+check on it, and applies after a merge to `main`. It refuses applies started
+from a laptop.
