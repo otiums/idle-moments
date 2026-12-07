@@ -38,6 +38,7 @@ Goals that shape every technical choice:
 | Parent brand | Otium's (display name), `otiums` (identifier) |
 | Domain | `otiums.io`, registered on Cloudflare |
 | GitHub | organization `otiums` (Free plan), repository `otiums/idle-moments`, public since 7 December 2026 |
+| License | MIT for the code (`LICENSE`, copyright "Otium's"). The album stories live in the database and are not covered |
 | Google Cloud | organization `otiums`, project name "Idle Moments", project ID `otiums-idle-moments` |
 | Neon | organization "Otium's", project `idle-moments`, project ID `raspy-frog-45337683`, region `aws-eu-central-1` (Frankfurt), Postgres 18, default branch `production` |
 | Auth0 | tenant exists; name and region to be filled in by the owner |
@@ -303,7 +304,6 @@ Done criteria for step 1 (**Proposed**):
 | Hostnames | See section 9. Until then the API answers on its default `*.run.app` URL |
 | Where the backoffice is hosted | **Proposed:** Cloudflare, like the public site |
 | Rich editor | TipTap or Lexical, to be chosen in step 6 |
-| License | None yet. The repository is public, so until one is chosen the code is visible but all rights are reserved. **Proposed:** MIT for the code; the stories live in the database, not in the repository |
 | Auth0 names | To be filled in section 2 |
 | Staging environment | None for now. Reconsider from step 2, with a `develop` branch and its own Cloud Run service, HCP workspace and Neon branch |
 | Public name | Review "Idle Moments" before a real launch (section 2) |
