@@ -1,24 +1,27 @@
 name: deploy
 
+# The only place where infrastructure changes and the API ships: after the
+# owner merges a pull request whose plan check-on-pr showed.
+
 on:
   push:
     branches: [main]
     paths:
       - apps/api/**
       - packages/shared/**
+      - terraform/**
       - package.json
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
       - tsconfig.base.json
+      - .terraform-version
       - .github/workflows/deploy.yml
   workflow_dispatch:
 
 permissions:
   contents: read
-  # Lets the job ask GitHub for the OIDC token that Workload Identity Federation exchanges.
-  id-token: write
 
-# Never cancel a rollout halfway; queue the next one instead.
+# Never cancel an apply or a rollout halfway; queue the next one instead.
 concurrency:
   group: deploy
   cancel-in-progress: false
@@ -27,21 +30,61 @@ env:
   PROJECT_ID: otiums-idle-moments
   REGION: europe-west3
   SERVICE: idle-moments-api
-  IMAGE: europe-west3-docker.pkg.dev/otiums-idle-moments/idle-moments/api:${{ github.sha }}
 
 jobs:
-  api:
-    name: deploy the API to Cloud Run
+  infrastructure:
+    name: terraform apply
+    # A manual run from another branch must not apply unmerged changes.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    outputs:
+      workload_identity_provider: ${{ steps.outputs.outputs.workload_identity_provider }}
+      deployer_service_account: ${{ steps.outputs.outputs.deployer_service_account }}
     steps:
       - uses: actions/checkout@v7
 
-      # Values come from the Terraform outputs; see terraform/outputs.tf.
+      - name: Read the pinned Terraform version
+        id: versions
+        run: echo "terraform=$(cat .terraform-version)" >> "$GITHUB_OUTPUT"
+
+      # The apply runs in HCP Terraform, which holds the Google credentials.
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ steps.versions.outputs.terraform }}
+          cli_config_credentials_token: ${{ secrets.TF_API_TOKEN }}
+          terraform_wrapper: false
+
+      - name: Apply
+        run: |
+          terraform -chdir=terraform init -input=false
+          terraform -chdir=terraform apply -input=false -auto-approve
+
+      - name: Read the outputs the deploy needs
+        id: outputs
+        run: |
+          {
+            echo "workload_identity_provider=$(terraform -chdir=terraform output -raw github_workload_identity_provider)"
+            echo "deployer_service_account=$(terraform -chdir=terraform output -raw github_deployer_service_account)"
+          } >> "$GITHUB_OUTPUT"
+
+  api:
+    name: deploy the API to Cloud Run
+    needs: infrastructure
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Lets the job ask GitHub for the OIDC token that Workload Identity Federation exchanges.
+      id-token: write
+    env:
+      IMAGE: europe-west3-docker.pkg.dev/otiums-idle-moments/idle-moments/api:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+
       - uses: google-github-actions/auth@v3
         with:
           project_id: ${{ env.PROJECT_ID }}
-          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ vars.GCP_DEPLOYER_SERVICE_ACCOUNT }}
+          workload_identity_provider: ${{ needs.infrastructure.outputs.workload_identity_provider }}
+          service_account: ${{ needs.infrastructure.outputs.deployer_service_account }}
 
       - uses: google-github-actions/setup-gcloud@v3
 
