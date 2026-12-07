@@ -29,7 +29,7 @@ One album a day, with its story. A static public site, a REST API and an editori
 - API: feature folders, tests next to the code, one `tsyringe` module per feature wired by `registerAllModules`, configuration validated at startup, expected failures returned as `Result` values.
 - Backoffice: route guards around authenticated pages.
 - Shared request and response schemas live in `packages/shared`.
-- `make check` runs everything a pull request must pass. `make pr` runs it, pushes the branch and opens its pull request.
+- `make check` runs everything a pull request must pass. `make pr` runs it, pushes the branch and opens its pull requests.
 
 ## Commands
 
@@ -37,7 +37,7 @@ Requirements: Node 26, pnpm 12, Docker running, Terraform through tfenv (`.terra
 
 - `pnpm install`: install the workspace.
 - `make check`: everything a pull request must pass: lint, type check, tests, Docker build, `terraform fmt` and `validate`.
-- `make pr`: `make check`, then push the branch and open its pull request to `main` (or report the one already open).
+- `make pr`: `make check`, then push the branch and open one pull request into each branch in `PR_BASES` (only `main` for now), titled `[<base>] <branch>`. A pull request already open is reported, not duplicated.
 - `pnpm build`, `pnpm test`, `pnpm lint`, `pnpm format`: one step at a time.
 - `pnpm --filter @idle-moments/api dev`: run the API locally with reload, on http://localhost:8080/health.
 - `pnpm --filter @idle-moments/api start`: run the built API.
