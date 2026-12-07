@@ -1,0 +1,61 @@
+name: deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/api/**
+      - packages/shared/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - tsconfig.base.json
+      - .github/workflows/deploy.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # Lets the job ask GitHub for the OIDC token that Workload Identity Federation exchanges.
+  id-token: write
+
+# Never cancel a rollout halfway; queue the next one instead.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  PROJECT_ID: otiums-idle-moments
+  REGION: europe-west3
+  SERVICE: idle-moments-api
+  IMAGE: europe-west3-docker.pkg.dev/otiums-idle-moments/idle-moments/api:${{ github.sha }}
+
+jobs:
+  api:
+    name: deploy the API to Cloud Run
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # Values come from the Terraform outputs; see terraform/outputs.tf.
+      - uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ env.PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@v3
+
+      - name: Build and push the image
+        run: |
+          gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+          docker build -f apps/api/Dockerfile --build-arg "APP_VERSION=${GITHUB_SHA}" -t "$IMAGE" .
+          docker push "$IMAGE"
+
+      - name: Roll out the new revision
+        run: gcloud run services update "$SERVICE" --region "$REGION" --image "$IMAGE" --quiet
+
+      - name: Check that /healthz reports this commit
+        run: |
+          url="$(gcloud run services describe "$SERVICE" --region "$REGION" --format 'value(status.url)')"
+          curl --fail --silent --show-error --retry 5 --retry-all-errors "${url}/healthz" \
+            | jq --exit-status --arg version "$GITHUB_SHA" '.status == "ok" and .version == $version'
