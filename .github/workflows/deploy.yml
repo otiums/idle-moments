@@ -97,8 +97,8 @@ jobs:
       - name: Roll out the new revision
         run: gcloud run services update "$SERVICE" --region "$REGION" --image "$IMAGE" --quiet
 
-      - name: Check that /healthz reports this commit
+      - name: Check that /health reports this commit
         run: |
           url="$(gcloud run services describe "$SERVICE" --region "$REGION" --format 'value(status.url)')"
-          curl --fail --silent --show-error --retry 5 --retry-all-errors "${url}/healthz" \
+          curl --fail --silent --show-error --retry 5 --retry-all-errors "${url}/health" \
             | jq --exit-status --arg version "$GITHUB_SHA" '.status == "ok" and .version == $version'

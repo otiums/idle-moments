@@ -28,7 +28,7 @@ ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build /out ./
 
-# The commit SHA in deployed images; /healthz reports it.
+# The commit SHA in deployed images; /health reports it.
 ARG APP_VERSION=dev
 ENV APP_VERSION=${APP_VERSION}
 

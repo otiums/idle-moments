@@ -1,8 +1,8 @@
-import { HealthzResponseSchema } from "@idle-moments/shared";
+import { HealthResponseSchema } from "@idle-moments/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import { startTestServer, type TestServer } from "../TestSupport/testServer.js";
 
-describe("GET /healthz", () => {
+describe("GET /health", () => {
   let server: TestServer | undefined;
 
   afterEach(async () => {
@@ -12,11 +12,11 @@ describe("GET /healthz", () => {
   it("answers ok with the running version", async () => {
     server = await startTestServer({ appVersion: "abc123" });
 
-    const response = await fetch(`${server.baseUrl}/healthz`);
+    const response = await fetch(`${server.baseUrl}/health`);
 
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
-    expect(HealthzResponseSchema.parse(await response.json())).toEqual({
+    expect(HealthResponseSchema.parse(await response.json())).toEqual({
       status: "ok",
       version: "abc123",
     });
