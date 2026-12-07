@@ -12,11 +12,12 @@ install:
 build:
 	pnpm build
 
-# Type checks resolve workspace packages through their build output, so build first.
+# Type checks and type-aware lint rules resolve workspace packages through
+# their build output, so build first.
 typecheck: build
 	pnpm typecheck
 
-lint:
+lint: build
 	pnpm lint
 
 test: build
