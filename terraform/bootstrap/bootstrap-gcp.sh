@@ -6,12 +6,12 @@
 # account that runs can impersonate. Terraform cannot create the identity it
 # runs as, so this lives outside it. Everything created here is free.
 #
-# Usage: terraform/bootstrap/bootstrap-gcp.sh <hcp-terraform-organization>
+# Usage: terraform/bootstrap/bootstrap-gcp.sh
 # Safe to run again: existing resources are left as they are.
 
 set -euo pipefail
 
-HCP_ORGANIZATION="${1:?usage: $0 <hcp-terraform-organization>}"
+HCP_ORGANIZATION="otiums"
 HCP_WORKSPACE="idle-moments"
 PROJECT_ID="otiums-idle-moments"
 POOL_ID="hcp-terraform"
