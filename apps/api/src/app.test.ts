@@ -23,7 +23,7 @@ describe("the application", () => {
   it("does not advertise Express", async () => {
     server = await startTestServer();
 
-    const response = await fetch(`${server.baseUrl}/healthz`);
+    const response = await fetch(`${server.baseUrl}/health`);
 
     expect(response.headers.get("x-powered-by")).toBeNull();
   });
