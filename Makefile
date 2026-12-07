@@ -39,7 +39,15 @@ terraform-validate:
 	terraform -chdir=terraform validate
 
 # A speculative plan in HCP Terraform, to try a change before pushing it.
-# It never changes anything. Needs `terraform login` with a# Changes reach main only through pull requests. After the merge, HCP
+# It never changes anything. Needs `terraform login` with access to otiums.
+terraform-plan:
+	terraform -chdir=terraform init -input=false
+	terraform -chdir=terraform plan -input=false
+
+check: install lint typecheck test docker-build terraform-fmt terraform-validate
+	@echo "make check: everything passed"
+
+# Changes reach main only through pull requests. After the merge, HCP
 # Terraform applies and the deploy workflow ships the API; never from here.
 pr:
 	@if [ -z "$(BRANCH)" ]; then \

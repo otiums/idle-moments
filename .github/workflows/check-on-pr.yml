@@ -34,4 +34,9 @@ jobs:
           terraform_version: ${{ steps.versions.outputs.terraform }}
           terraform_wrapper: false
 
-      - run: make check
+      # The final line proves the checks ran: a missing target would make
+      # `make check` succeed without doing anything.
+      - name: make check
+        run: |
+          make check | tee make-check.log
+          grep --quiet "make check: everything passed" make-check.log
